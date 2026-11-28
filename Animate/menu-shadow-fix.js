@@ -87,11 +87,11 @@ try {
    的箭头一次性全部点亮 */
 .monaco-menu-container {
     .monaco-action-bar .action-item {
-        & > a > span.keybinding {
+        & > a span.keybinding {
             padding: 0 2em 0 0;
         }
 
-        & > a > span.action-label::after {
+        & > a .action-label::after {
             content: "👈";
             margin-left: 1em;
             display: inline-block;
@@ -105,7 +105,7 @@ try {
         }
 
         /* 点亮条件：只有鼠标或键盘焦点真正落在这一项上时才亮 */
-        &:is(:hover, .focused, .active, :focus-within) > a > span.action-label::after {
+        &:is(:hover, .focused, .active, :focus-within) > a .action-label::after {
             opacity: 1;
             visibility: visible;
             transform: none;
