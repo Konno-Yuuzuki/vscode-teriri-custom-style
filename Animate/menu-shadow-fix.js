@@ -18,31 +18,39 @@
 
 
 
+// ============== 模块垫片（必须在文件最前面，且本文件在 imports 里排第一） ==============
+// custom-ui-style 会把所有 import 直接串进同一个 ES module。后面那个
+// vscode-animations/updateHandler.js 是 CommonJS 脚本，结尾会执行 module.exports = ...，
+// 在 ES module 里 module 未定义 → 抛 ReferenceError → 整段模块中断，本文件的注入逻辑也不会跑。
+// 这里补一个最小垫片，让后续脚本不炸（顺带修复它自己的初始化）。
+try {
+    if (typeof globalThis.module === "undefined") {
+        globalThis.module = { exports: {} }
+    }
+    if (typeof globalThis.exports === "undefined") {
+        globalThis.exports = globalThis.module.exports
+    }
+} catch (_) { /* 忽略 */ }
+
 // ============== 核心注入函数 ==============
 (() => {
     "use strict"
 
-    console.log('🚀 菜单样式注入脚本开始执行')
-
     // ========== Shadow 内部自定义样式 ==========
     const MENU_INNER_STYLES = `
-/* 一级菜单容器：背景透明 + ::after 毛玻璃层。
-   注意 1：Menu 构造器会给每一级容器（含子菜单容器）都加上 .monaco-menu-container，
-   必须用 :not(.monaco-submenu) 排除子菜单，否则毛玻璃层会逐层重复生成。
-   注意 2：这里直接覆盖元素背景而不是改写 --vscode-menu-background 变量——
-   自定义属性会继承进子菜单，若设为 transparent，子菜单的兜底色将失效 */
+/* 一级菜单容器：纯色背景（毛玻璃层已移除）。
+   1.148 的 modern-ui-frosted-glass 会把 --vscode-menu-background 设成 transparent，
+   再用 ::before + backdrop-filter 画毛玻璃；所以这里改读纯色变量，并关掉那层 */
 .monaco-menu-container:not(.monaco-submenu) {
-    background-color: transparent !important;
-    &::after {
-        content: "";
-        position: absolute;
-        width: 100%;
-        height: 100%;
-        inset: 0;
-        display: block;
-        z-index: -1;
-        background-color: transparent;
-        backdrop-filter: blur(10px) brightness(120%) !important;
+    background-color: var(--modern-ui-solid-menu-background, var(--vscode-menu-background, #252526)) !important;
+
+    /* 玻璃层去掉后补一层投影，保证菜单和编辑器/侧栏能区分开 */
+    box-shadow: 0 8px 24px rgb(0 0 0 / .4) !important;
+
+    /* 关掉 1.148 自带的毛玻璃层 */
+    &::before {
+        backdrop-filter: none !important;
+        background-color: transparent !important;
     }
 
     &>.monaco-scrollable-element {
@@ -50,21 +58,22 @@
         background-color: transparent !important;
     }
 
-    /* 菜单内容层全部透明，毛玻璃统一由容器 ::after / 子菜单容器自身提供。
-       后代选择器会穿透到子菜单内部，正好让子菜单的 .monaco-menu 也保持透明 */
+    /* 内容层保持透明，露出容器自身的纯色背景 */
     .monaco-menu {
         background-color: transparent !important;
     }
 }
 
-/* 二级（及更深）菜单：毛玻璃直接放在子菜单容器自身。
-   子菜单嵌套在父菜单的 stacking context（position:fixed + z-index）内，
-   再用 z-index:-1 的 ::after 嵌套 backdrop-filter 会采样不到背景（表现为纯透明），
-   因此改为容器自身 backdrop-filter + 半透明兜底色，保证任何场景都可读 */
+/* 二级（及更深）菜单：同样纯色，去掉毛玻璃层 */
+.monaco-menu-container.monaco-submenu,
 .monaco-submenu.menubar-menu-items-holder {
-    background-color: color-mix(in srgb, var(--vscode-menu-background, #252526) 72%, transparent) !important;
-    backdrop-filter: blur(10px) brightness(120%) !important;
-    border-radius: 6px;
+    background-color: var(--modern-ui-solid-menu-background, var(--vscode-menu-background, #252526)) !important;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .4) !important;
+
+    &::before {
+        backdrop-filter: none !important;
+        background-color: transparent !important;
+    }
 
     &>.monaco-scrollable-element {
         background-color: transparent !important;
@@ -72,22 +81,35 @@
     }
 }
 
-/* 菜单项装饰（对每一级菜单生效） */
+/* 菜单项装饰（对每一级菜单生效）
+   注意：子菜单的 DOM 是嵌套在父级 li.action-item 里面的，所以这里必须走子选择器
+   （li > a > span）。用后代选择器的话，父项的 .focused / :hover 会把整条子菜单
+   的箭头一次性全部点亮 */
 .monaco-menu-container {
     .monaco-action-bar .action-item {
-        & span.keybinding {
+        & > a > span.keybinding {
             padding: 0 2em 0 0;
         }
 
-        & span.action-label::after {
-        content: "👈";
-        margin-left: 1em;
-        visibility: hidden;
-        display: inline-block;
-    }
+        & > a > span.action-label::after {
+            content: "👈";
+            margin-left: 1em;
+            display: inline-block;
+            flex-shrink: 0;
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(.45em);
+            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+            pointer-events: none;
+        }
 
-        &.focused>.action-menu-item>span.action-label::after {
+        /* 点亮条件：只有鼠标或键盘焦点真正落在这一项上时才亮 */
+        &:is(:hover, .focused, .active, :focus-within) > a > span.action-label::after {
+            opacity: 1;
             visibility: visible;
+            transform: none;
+            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
         }
     }
 }
@@ -105,7 +127,6 @@
             styleEl.id = 'custom-menu-inner-style'
             styleEl.textContent = MENU_INNER_STYLES
             shadowRoot.appendChild(styleEl)
-            console.log('✅ 成功注入样式到 Shadow Root')
             return true
         } catch (err) {
             console.error('注入失败：', err)
@@ -116,7 +137,7 @@
     // ========== 全量扫描所有菜单并注入 ==========
     function scanAllMenus() {
         const hosts = document.querySelectorAll('.shadow-root-host')
-        console.debug(`扫描到 ${hosts.length} 个菜单 Shadow 宿主`)
+        if (hosts.length === 0) return
 
         hosts.forEach((host) => {
             if (injectStyleToShadow(host)) return
@@ -132,11 +153,18 @@
         // 初始化先扫一次
         scanAllMenus()
 
+        // DOM 变化很频繁（编辑器渲染、动画帧等），用节流把扫描合并到每 120ms 最多一次
+        let scanTimer = 0
+        function scheduleScan() {
+            if (scanTimer) return
+            scanTimer = setTimeout(() => {
+                scanTimer = 0
+                scanAllMenus()
+            }, 120)
+        }
+
         // 1. 全局 DOM 监听：同时监听节点增删 + 样式属性变化
-        const globalObserver = new MutationObserver(() => {
-            console.debug('DOM 变化触发，重新扫描菜单')
-            scanAllMenus()
-        })
+        const globalObserver = new MutationObserver(scheduleScan)
 
         globalObserver.observe(document.body, {
             childList: true,
@@ -147,9 +175,10 @@
 
         // 2. 右键事件监听：使用捕获阶段，在事件被 Monaco 拦截前触发
         document.addEventListener('contextmenu', () => {
-            console.debug('捕获到右键事件，准备扫描菜单')
-            setTimeout(scanAllMenus, 10)
-            setTimeout(scanAllMenus, 100)
+            // 菜单宿主通常在本事件之后才挂载，交给 MutationObserver 兜底；
+            // 这里补两次定时扫描，覆盖 Shadow Root 晚于宿主创建的情况
+            setTimeout(scanAllMenus, 60)
+            setTimeout(scanAllMenus, 250)
         }, true) // 关键：第三个参数 true = 捕获阶段触发
 
         // 3. 兜底：专门监听所有上下文菜单容器的显隐变化
@@ -159,15 +188,13 @@
                 attributeFilter: ['style']
             })
         })
-
-        console.log('✅ 全部监听已启动，菜单样式注入就绪')
     }
 
     // 直接执行初始化
     try {
         initObserver()
     } catch (err) {
-        console.error('初始化失败：', err)
+        console.error('菜单样式初始化失败：', err)
     }
 
 })()

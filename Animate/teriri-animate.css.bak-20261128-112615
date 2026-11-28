@@ -1,0 +1,113 @@
+/* 提示灯泡过渡 */
+.lightBulbWidget {
+    transition: transform 200ms;
+}
+
+/* ========== 文件树优化版 ========== */
+.explorer-folders-view>.monaco-list>.monaco-scrollable-element {
+
+    /* 仅保留文件夹折叠时的高度过渡（触发频率极低） */
+    .monaco-list-rows[style*="height"] {
+        transition: height 100ms ease-out;
+    }
+
+    .monaco-list-row {
+        transition: transform 150ms ease;
+        transform-origin: left center;
+    }
+
+    .monaco-list-row.selected {
+        transform: scale(1.02);
+    }
+
+    .monaco-list-row.selected span.monaco-icon-name-container::after {
+        content: "🔍";
+        margin-left: 1em;
+        display: inline-block;
+        animation: fileSelectedhandRightInAnimate 0.3s ease;
+    }
+
+    .monaco-list-row:hover span.monaco-icon-name-container::after {
+        content: "👈";
+        margin-left: 1em;
+        display: inline-block;
+        animation: fileSelectedhandRightInAnimate 0.3s ease;
+    }
+
+    .monaco-list-row.focused {
+        transform: none !important;
+        width: 97%;
+    }
+}
+
+@keyframes fileSelectedhandRightInAnimate {
+    0% {
+        opacity: 0;
+        transform: translateX(50%);
+    }
+
+    40% {
+        opacity: 1;
+        transform: translateX(2%);
+    }
+
+    100% {
+        transform: translateX(0%);
+    }
+}
+
+
+/* 搜索结果文件树 */
+div.search-view div.monaco-list-row.selected div.monaco-tl-twistie:not(.codicon)::after {
+    content: "🔍";
+    margin: 0 1em;
+    font-size: 13px;
+    display: inline-block;
+    animation: fileSelectedhandRightInAnimate 0.3s ease;
+}
+
+div.quick-input-widget .monaco-list-row.focused .quick-input-list-rows>.quick-input-list-row:first-child .monaco-icon-label-container::after {
+    content: "👈";
+    margin-left: 1em;
+    display: inline-block;
+    animation: fileSelectedhandRightInAnimate 0.3s ease;
+}
+
+/* 菜单项装饰（对每一级菜单生效） */
+.monaco-menu-container {
+    .monaco-action-bar .action-item {
+        & span.keybinding {
+            padding: 0 2em 0 0;
+        }
+
+        & span.action-label::after {
+            content: "👈";
+            margin-left: 1em;
+            visibility: hidden;
+            display: inline-block;
+            animation: fileSelectedhandRightInAnimate 0.3s ease;
+        }
+
+        &.focused>.action-menu-item>span.action-label::after {
+            visibility: visible;
+        }
+    }
+}
+
+.monaco-editor .suggest-widget,
+.monaco-editor .suggest-details {
+    --vscode-editorSuggestWidget-background: transparent !important;
+
+    .monaco-highlighted-label::after {
+        content: "👈";
+        margin-left: 1em;
+        visibility: hidden;
+        display: inline-block;
+        animation: fileSelectedhandRightInAnimate 0.3s ease;
+    }
+
+    .monaco-list-row.focused .monaco-highlighted-label::after {
+        visibility: visible;
+    }
+
+}

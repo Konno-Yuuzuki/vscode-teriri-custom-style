@@ -57,7 +57,7 @@
 }
 
 
-/* 搜索结果文件树 */
+/* 搜索结果文件树（选中时才插入，频率低，保留出场动画） */
 div.search-view div.monaco-list-row.selected div.monaco-tl-twistie:not(.codicon)::after {
     content: "🔍";
     margin: 0 1em;
@@ -66,148 +66,113 @@ div.search-view div.monaco-list-row.selected div.monaco-tl-twistie:not(.codicon)
     animation: fileSelectedhandRightInAnimate 0.3s ease;
 }
 
-
-
-
-div.quick-input-widget .monaco-list-row.focused .quick-input-list-rows>.quick-input-list-row:first-child .monaco-icon-label-container::after {
+/* 快捷输入：伪元素常驻，只切 opacity/visibility/transform */
+div.quick-input-widget .monaco-list-row .quick-input-list-rows>.quick-input-list-row:first-child .monaco-icon-label-container::after {
     content: "👈";
     margin-left: 1em;
     display: inline-block;
-    animation: fileSelectedhandRightInAnimate 0.3s ease;
+    flex-shrink: 0;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(.45em);
+    transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+    pointer-events: none;
 }
 
-/* 右键菜单动画 */
-/* 一级菜单容器：背景透明 + ::after 毛玻璃层。
-   注意：Menu 构造器会给每一级容器（含子菜单容器）都加上 .monaco-menu-container，
-   必须用 :not(.monaco-submenu) 排除子菜单，否则毛玻璃层会逐层重复生成 */
-/* .monaco-menu-container:not(.monaco-submenu) {
-    background-color: transparent !important;
+div.quick-input-widget .monaco-list-row.focused .quick-input-list-rows>.quick-input-list-row:first-child .monaco-icon-label-container::after {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
+}
 
-    &::after {
-        content: "";
-        position: absolute;
-        width: 100%;
-        height: 100%;
-        inset: 0;
-        display: block;
-        z-index: -1;
-        background-color: transparent;
-        backdrop-filter: blur(10px) brightness(120%) !important;
-    }
+/* ========== 菜单背景：统一纯色，关掉 1.148 / Woodfish 的毛玻璃层 ==========
+   这里负责 light DOM 里的菜单（标题栏「管理」菜单、资源管理器菜单等）；
+   编辑器里的菜单在 Shadow Root 内，由 menu-shadow-fix.js 注入同一套规则 */
+.monaco-menu-container {
+    background-color: var(--modern-ui-solid-menu-background, var(--vscode-menu-background, #1e1e2e)) !important;
 
-    &>.monaco-scrollable-element {
-        overflow: visible !important;
+    /* 投影 */
+    box-shadow: 0 8px 24px rgb(0 0 0 / .4) !important;
+
+    /* Woodfish 的玻璃层实际取的是 var(--woodfish-glass-filter)，
+       在菜单容器上把它关掉，就不必和它的 !important 规则比特异性 */
+    --woodfish-glass-filter: none !important;
+
+    /* VS Code 1.148 的 modern-ui-frosted-glass 与 Woodfish 的 acrylic 都画在这一层 */
+    &::before {
+        backdrop-filter: none !important;
         background-color: transparent !important;
     }
 
-    菜单内容层全部透明，毛玻璃统一由容器 ::after / 子菜单容器自身提供
+    &>.monaco-scrollable-element {
+        background-color: transparent !important;
+        overflow: visible !important;
+    }
+
+    /* 内容层保持透明，露出容器自身的纯色背景 */
     .monaco-menu {
         background-color: transparent !important;
     }
-} */
+}
 
-/* 二级（及更深）菜单：毛玻璃直接放在子菜单容器自身。
-   子菜单嵌套在父菜单的 stacking context（position:fixed + z-index）内，
-   再用 z-index:-1 的 ::after 嵌套 backdrop-filter 会采样不到背景（表现为纯透明），
-   因此改为容器自身 backdrop-filter + 半透明兜底色，保证任何场景都可读 */
-/* .monaco-submenu.menubar-menu-items-holder {
-    background-color: color-mix(in srgb, var(--vscode-menu-background, #252526) 72%, transparent) !important;
-    backdrop-filter: blur(10px) brightness(120%) !important;
-    border-radius: 6px;
-
-    &>.monaco-scrollable-element {
-        background-color: transparent !important;
-        overflow: visible !important;
-    }
-} */
-
-/* 菜单项装饰（对每一级菜单生效） */
+/* 菜单项装饰（对每一级菜单生效）
+   注意：子菜单的 DOM 是嵌套在父级 li.action-item 里面的，所以这里必须走子选择器
+   （li > a > span）。用后代选择器的话，父项的 .focused / :hover 会把整条子菜单
+   的箭头一次性全部点亮 */
 .monaco-menu-container {
     .monaco-action-bar .action-item {
-        & span.keybinding {
+        & > a > span.keybinding {
             padding: 0 2em 0 0;
         }
 
-        & span.action-label::after {
+        & > a > span.action-label::after {
             content: "👈";
             margin-left: 1em;
-            visibility: hidden;
             display: inline-block;
-            animation: fileSelectedhandRightInAnimate 0.3s ease;
+            flex-shrink: 0;
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(.45em);
+            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+            pointer-events: none;
         }
 
-        &.focused>.action-menu-item>span.action-label::after {
+        /* 点亮条件：只有鼠标或键盘焦点真正落在这一项上时才亮 */
+        &:is(:hover, .focused, .active, :focus-within) > a > span.action-label::after {
+            opacity: 1;
             visibility: visible;
+            transform: none;
+            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
+            animation: fileSelectedhandRightInAnimate 0.2s ease;
         }
     }
 }
-
-
-
-
-/* 光标样式（优化版：保留渐变，移除模糊，降低动画频率） */
-/* div.cursor.monaco-mouse-cursor-text {
-    width: 3px !important;
-}
-
-div.cursor {
-    animation: 120s linear infinite alternate bp-animation;
-    background: linear-gradient(#ff0000,
-            #ff7f00,
-            #ffff00,
-            #00ff00,
-            #00ffff,
-            #0000ff,
-            #8b00ff);
-    background-size: 100% 1000%;
-    border-radius: 2px;
-    will-change: background-position;
-}
-
-@keyframes bp-animation {
-    0% {
-        background-position: 0 0;
-    }
-
-    100% {
-        background-position: 0 1000%;
-    }
-} */
 
 .monaco-editor .suggest-widget,
 .monaco-editor .suggest-details {
     --vscode-editorSuggestWidget-background: transparent !important;
 
-    /* &::after {
-        content: "";
-        display: block;
-        position: absolute;
-        z-index: -1;
-        inset: 0;
-        background-color: transparent;
-        border-radius: var(--vscode-cornerRadius-large);
-        backdrop-filter: blur(10px) brightness(120%) !important;
-    } */
-
-
     .monaco-highlighted-label::after {
         content: "👈";
         margin-left: 1em;
-        visibility: hidden;
         display: inline-block;
-        animation: fileSelectedhandRightInAnimate 0.3s ease;
+        flex-shrink: 0;
+        font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateX(.45em);
+        transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+        pointer-events: none;
     }
 
     .monaco-list-row.focused .monaco-highlighted-label::after {
+        opacity: 1;
         visibility: visible;
+        transform: none;
+        transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
     }
 
-
-    /* .monaco-list-row .contents {
-        transition: transform 200ms ease;
-    }
-
-    .monaco-list-row.focused .contents {
-        transform: translateX(10px);
-    } */
 }
