@@ -23,14 +23,14 @@
 // vscode-animations/updateHandler.js 是 CommonJS 脚本，结尾会执行 module.exports = ...，
 // 在 ES module 里 module 未定义 → 抛 ReferenceError → 整段模块中断，本文件的注入逻辑也不会跑。
 // 这里补一个最小垫片，让后续脚本不炸（顺带修复它自己的初始化）。
-try {
-    if (typeof globalThis.module === "undefined") {
-        globalThis.module = { exports: {} }
-    }
-    if (typeof globalThis.exports === "undefined") {
-        globalThis.exports = globalThis.module.exports
-    }
-} catch (_) { /* 忽略 */ }
+// try {
+//     if (typeof globalThis.module === "undefined") {
+//         globalThis.module = { exports: {} }
+//     }
+//     if (typeof globalThis.exports === "undefined") {
+//         globalThis.exports = globalThis.module.exports
+//     }
+// } catch (_) { /* 忽略 */ }
 
 // ============== 核心注入函数 ==============
 (() => {
@@ -38,6 +38,38 @@ try {
 
     // ========== Shadow 内部自定义样式 ==========
     const MENU_INNER_STYLES = `
+/* 外层 CSS 匹配不到 Shadow Root 内部，这里必须自带完整的规则副本，
+   keyframes 也不例外；两套副本（teriri-animate.css / 这里）改动要同步 */
+@keyframes fileSelectedhandRightInAnimate {
+    0% {
+        opacity: 0;
+        transform: translateX(.45em);
+    }
+
+    40% {
+        opacity: 1;
+        transform: translateX(.02em);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+/* 菜单专用入场（B 方案）：首帧就全亮，只保留 .45em→0 的位移，时长 110ms。
+   共用那份 fileSelectedhandRightInAnimate（0.3s、40% 才全亮）留给文件树 / 快捷输入 / 搜索，互不影响。 */
+@keyframes menuHandInAnimate {
+    0% {
+        opacity: 1;
+        transform: translateX(.45em);
+    }
+
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 /* 一级菜单容器：纯色背景（毛玻璃层已移除）。
    1.148 的 modern-ui-frosted-glass 会把 --vscode-menu-background 设成 transparent，
    再用 ::before + backdrop-filter 画毛玻璃；所以这里改读纯色变量，并关掉那层 */
@@ -100,7 +132,7 @@ try {
             opacity: 0;
             visibility: hidden;
             transform: translateX(.45em);
-            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+            transition: opacity 55ms linear, transform 55ms linear, visibility 0s;
             pointer-events: none;
         }
 
@@ -109,7 +141,7 @@ try {
             opacity: 1;
             visibility: visible;
             transform: none;
-            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
+            animation: menuHandInAnimate 90ms ease-out;
         }
     }
 }

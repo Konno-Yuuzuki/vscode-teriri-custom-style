@@ -40,19 +40,36 @@
     }
 }
 
+/* 统一的入场动画：文件树 / 搜索 / 快捷输入 / 菜单的标记共用。
+   位移用 em（不再是 50%，50% 随 emoji 字形宽度变化），
+   和常驻伪元素的隐藏位 translateX(.45em) 完全一致 */
 @keyframes fileSelectedhandRightInAnimate {
     0% {
         opacity: 0;
-        transform: translateX(50%);
+        transform: translateX(.45em);
     }
 
     40% {
         opacity: 1;
-        transform: translateX(2%);
+        transform: translateX(.02em);
     }
 
     100% {
-        transform: translateX(0%);
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+/* 菜单专用入场（B 方案）：首帧就全亮，只保留 .45em→0 的位移，时长 110ms。
+   共用那份 fileSelectedhandRightInAnimate（0.3s、40% 才全亮）留给文件树 / 快捷输入 / 搜索，互不影响。 */
+@keyframes menuHandInAnimate {
+    0% {
+        opacity: 1;
+        transform: translateX(.45em);
+    }
+
+    100% {
+        opacity: 1;
+        transform: none;
     }
 }
 
@@ -66,7 +83,7 @@ div.search-view div.monaco-list-row.selected div.monaco-tl-twistie:not(.codicon)
     animation: fileSelectedhandRightInAnimate 0.3s ease;
 }
 
-/* 快捷输入：伪元素常驻，只切 opacity/visibility/transform */
+/* 快捷输入：伪元素常驻；入场走统一 keyframes，退出靠基规则的 transition 淡出 */
 div.quick-input-widget .monaco-list-row .quick-input-list-rows>.quick-input-list-row:first-child .monaco-icon-label-container::after {
     content: "👈";
     margin-left: 1em;
@@ -84,7 +101,7 @@ div.quick-input-widget .monaco-list-row.focused .quick-input-list-rows>.quick-in
     opacity: 1;
     visibility: visible;
     transform: none;
-    transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
+    animation: fileSelectedhandRightInAnimate 0.3s ease;
 }
 
 /* ========== 菜单背景：统一纯色，关掉 1.148 / Woodfish 的毛玻璃层 ==========
@@ -123,11 +140,11 @@ div.quick-input-widget .monaco-list-row.focused .quick-input-list-rows>.quick-in
    的箭头一次性全部点亮 */
 .monaco-menu-container {
     .monaco-action-bar .action-item {
-        & > a span.keybinding {
+        &>a>span.keybinding {
             padding: 0 2em 0 0;
         }
 
-        & > a .action-label::after {
+        &>a>span.action-label::after {
             content: "👈";
             margin-left: 1em;
             display: inline-block;
@@ -136,43 +153,17 @@ div.quick-input-widget .monaco-list-row.focused .quick-input-list-rows>.quick-in
             opacity: 0;
             visibility: hidden;
             transform: translateX(.45em);
-            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
+            transition: opacity 55ms linear, transform 55ms linear, visibility 0s;
             pointer-events: none;
         }
 
-        /* 点亮条件：只有鼠标或键盘焦点真正落在这一项上时才亮 */
-        &:is(:hover, .focused, .active, :focus-within) > a .action-label::after {
+        /* 点亮条件：只有鼠标或键盘焦点真正落在这一项上时才亮；
+           入场由 keyframes 接管（盖过 transition），熄灭时回到基规则、走淡出 */
+        &:is(:hover, .focused, .active, :focus-within)>a>span.action-label::after {
             opacity: 1;
             visibility: visible;
             transform: none;
-            transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
-            animation: fileSelectedhandRightInAnimate 0.2s ease;
+            animation: menuHandInAnimate 90ms ease-out;
         }
     }
-}
-
-.monaco-editor .suggest-widget,
-.monaco-editor .suggest-details {
-    --vscode-editorSuggestWidget-background: transparent !important;
-
-    .monaco-highlighted-label::after {
-        content: "👈";
-        margin-left: 1em;
-        display: inline-block;
-        flex-shrink: 0;
-        font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
-        opacity: 0;
-        visibility: hidden;
-        transform: translateX(.45em);
-        transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s linear 120ms;
-        pointer-events: none;
-    }
-
-    .monaco-list-row.focused .monaco-highlighted-label::after {
-        opacity: 1;
-        visibility: visible;
-        transform: none;
-        transition: opacity 120ms ease-out, transform 120ms ease-out, visibility 0s;
-    }
-
 }
